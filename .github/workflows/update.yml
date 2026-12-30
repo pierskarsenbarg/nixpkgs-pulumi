@@ -37,21 +37,10 @@ jobs:
             echo "No new releases."
             exit 0
           fi
-          {
-            echo "newest=$(tail -1 <<<"$added")"
-            echo "list=$(paste -sd ' ' <<<"$added")"
-          } >>"$GITHUB_OUTPUT"
-
-      - name: Build newest
-        if: steps.update.outputs.newest != ''
-        env:
-          NEWEST: ${{ steps.update.outputs.newest }}
-        run: |
-          nix build ".#pulumi_${NEWEST//./_}"
-          ./result/bin/pulumi version
+          echo "list=$(paste -sd ' ' <<<"$added")" >>"$GITHUB_OUTPUT"
 
       - name: Open or update PR
-        if: steps.update.outputs.newest != ''
+        if: steps.update.outputs.list != ''
         env:
           GH_TOKEN: ${{ secrets.NIXPKGS_PULUMI_TOKEN }}
           LIST: ${{ steps.update.outputs.list }}
@@ -63,6 +52,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -C "$BRANCH"
           git commit -am "$title"
+          # Skip the push (and the CI rerun it triggers) when the open PR already has these versions.
+          git fetch origin "$BRANCH" 2>/dev/null && git diff --quiet FETCH_HEAD HEAD -- versions.json && exit 0
           git push --force origin "$BRANCH"
 
           if gh pr view "$BRANCH" --json state -q .state | grep -q OPEN; then

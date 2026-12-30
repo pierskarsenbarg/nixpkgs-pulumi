@@ -7,7 +7,7 @@ Every Pulumi CLI release as its own Nix package, named like nixpkgs' `nodejs_24`
 | `pulumi_3_284_0` | Exactly v3.284.0 (one per release in [`versions.json`](versions.json)) |
 | `pulumi`, `pulumi_3`, `default` | The newest tracked release |
 
-Packages wrap the official release tarballs (the CLI plus its bundled language hosts) for `aarch64-darwin`, `x86_64-darwin`, `aarch64-linux` and `x86_64-linux`. An hourly workflow adds new releases.
+Packages wrap the official release tarballs (the CLI plus its bundled language hosts) for `aarch64-darwin`, `aarch64-linux` and `x86_64-linux`. Intel Macs (`x86_64-darwin`) work only through the overlay on nixpkgs 26.05 or older, because nixpkgs 26.11 dropped that platform. An hourly workflow adds new releases.
 
 ## Usage
 

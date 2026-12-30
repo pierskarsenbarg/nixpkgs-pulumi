@@ -29,7 +29,9 @@ jobs:
           nix shell --inputs-from . \
             nixpkgs#go-task nixpkgs#nixfmt nixpkgs#deadnix nixpkgs#actionlint nixpkgs#shellcheck \
             --command task check
-      - name: Flake check (evaluates every system, builds x86_64-linux checks incl. NixOS VM test)
+      - name: Evaluate every system
+        run: nix flake check --all-systems --no-build
+      - name: Flake check (builds x86_64-linux checks incl. NixOS VM test)
         run: nix flake check -L
 
   darwin:

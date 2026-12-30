@@ -8,9 +8,9 @@
     let
       inherit (nixpkgs) lib;
 
+      # x86_64-darwin is left out because nixpkgs 26.11 dropped it; its hashes stay in versions.json for the overlay.
       systems = [
         "aarch64-darwin"
-        "x86_64-darwin"
         "aarch64-linux"
         "x86_64-linux"
       ];

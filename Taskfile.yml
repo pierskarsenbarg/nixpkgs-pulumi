@@ -1,0 +1,35 @@
+version: "3"
+
+tasks:
+  default:
+    desc: List the tasks
+    silent: true
+    cmd: task --list
+
+  check:
+    desc: Run every lint (same as CI)
+    deps: [check:fmt, check:unused, check:workflows, check:shell]
+
+  check:fmt:
+    desc: Check Nix formatting
+    cmd: git ls-files -z '*.nix' | xargs -0 nixfmt --check
+
+  check:unused:
+    desc: Find unused Nix code
+    cmd: deadnix --fail .
+
+  check:workflows:
+    desc: Lint GitHub Actions workflows
+    cmd: actionlint
+
+  check:shell:
+    desc: Lint shell scripts
+    cmd: git ls-files -z '*.sh' | xargs -0 shellcheck
+
+  fmt:
+    desc: Format the Nix files
+    cmd: git ls-files -z '*.nix' | xargs -0 nixfmt
+
+  update:
+    desc: Add new Pulumi releases to versions.json
+    cmd: ./scripts/update.sh {{.CLI_ARGS}}

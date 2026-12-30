@@ -1,0 +1,42 @@
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Enable KVM for the NixOS VM test
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: DeterminateSystems/determinate-nix-action@v3
+      - name: Lint
+        run: |
+          nix shell --inputs-from . \
+            nixpkgs#go-task nixpkgs#nixfmt nixpkgs#deadnix nixpkgs#actionlint nixpkgs#shellcheck \
+            --command task check
+      - name: Flake check (evaluates every system, builds x86_64-linux checks incl. NixOS VM test)
+        run: nix flake check -L
+
+  darwin:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: DeterminateSystems/determinate-nix-action@v3
+      - name: Flake check (builds aarch64-darwin checks)
+        run: nix flake check -L

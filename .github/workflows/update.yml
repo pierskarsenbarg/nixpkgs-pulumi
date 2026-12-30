@@ -1,0 +1,72 @@
+name: Update
+
+# Hourly: add new Pulumi releases to versions.json and open (or refresh) one PR.
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+env:
+  BRANCH: update/pulumi-versions
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # A PAT, so the PR triggers the Check workflow (GITHUB_TOKEN-made PRs don't).
+          token: ${{ secrets.NIXPKGS_PULUMI_TOKEN }}
+      - uses: DeterminateSystems/determinate-nix-action@v3
+
+      - name: Find new releases
+        id: update
+        env:
+          GH_TOKEN: ${{ secrets.NIXPKGS_PULUMI_TOKEN }}
+        run: |
+          added=$(./scripts/update.sh | sort -V)
+          if [ -z "$added" ]; then
+            echo "No new releases."
+            exit 0
+          fi
+          {
+            echo "newest=$(tail -1 <<<"$added")"
+            echo "list=$(paste -sd ' ' <<<"$added")"
+          } >>"$GITHUB_OUTPUT"
+
+      - name: Build newest
+        if: steps.update.outputs.newest != ''
+        env:
+          NEWEST: ${{ steps.update.outputs.newest }}
+        run: |
+          nix build ".#pulumi_${NEWEST//./_}"
+          ./result/bin/pulumi version
+
+      - name: Open or update PR
+        if: steps.update.outputs.newest != ''
+        env:
+          GH_TOKEN: ${{ secrets.NIXPKGS_PULUMI_TOKEN }}
+          LIST: ${{ steps.update.outputs.list }}
+        run: |
+          title="feat: add pulumi ${LIST// /, }"
+          body=$(for v in $LIST; do echo "- [v$v](https://github.com/pulumi/pulumi/releases/tag/v$v)"; done)
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git commit -am "$title"
+          git push --force origin "$BRANCH"
+
+          if gh pr view "$BRANCH" --json state -q .state | grep -q OPEN; then
+            gh pr edit "$BRANCH" --title "$title" --body "$body"
+          else
+            gh pr create --head "$BRANCH" --base main --title "$title" --body "$body"
+          fi
